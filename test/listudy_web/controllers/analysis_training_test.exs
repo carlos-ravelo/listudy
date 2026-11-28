@@ -283,6 +283,18 @@ defmodule ListudyWeb.AnalysisTrainingTest do
       do: File.write!(path <> ".single.html", html)
   end
 
+  test "a saved study renders both chapters for practice and collections", %{user: user} do
+    study = study(user, "Alpha", "1. e4 e5 2. Nf3 Nc6 *\n\n[Event \"Beta\"]\n\n1. d4 d5 2. c4 e6 *")
+    opening = Repo.one!(from o in Listudy.Openings.Opening, limit: 1)
+    Repo.update!(Ecto.Changeset.change(study, opening_id: opening.id))
+
+    html = conn_for(user) |> get("/en/studies/#{study.slug}") |> html_response(200)
+    assert html =~ "1. e4 e5 2. Nf3 Nc6"
+    assert html =~ "1. d4 d5 2. c4 e6"
+
+    if path = System.get_env("LISTUDY_CHAPTERS_PREVIEW"), do: File.write!(path, html)
+  end
+
   test "different departures from one position share one exercise and retain game history", %{
     user: user
   } do

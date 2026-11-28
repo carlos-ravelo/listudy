@@ -6,17 +6,17 @@ const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
-const overview = fs.readFileSync(process.env.LISTUDY_ANALYSIS_PREVIEW || '/tmp/listudy-analysis-new.html', 'utf8');
-const train = fs.readFileSync(process.env.LISTUDY_TRAIN_PREVIEW || '/tmp/listudy-train-new.html', 'utf8');
-const study = fs.readFileSync(process.env.LISTUDY_STUDY_GAME_PREVIEW || '/tmp/listudy-study-game-new.html', 'utf8');
+const overview = fs.readFileSync(process.env.LISTUDY_ANALYSIS_PREVIEW, 'utf8');
+const train = fs.readFileSync(process.env.LISTUDY_TRAIN_PREVIEW, 'utf8');
+const study = fs.readFileSync(process.env.LISTUDY_STUDY_GAME_PREVIEW, 'utf8');
 const twoChapterStudy = study.replace(/var pgn = clean_pgn\(`[\s\S]*?`\);/, () => 'var pgn = ' + JSON.stringify(
     '[Event "Main repertoire"]\n\n1. e4 e5 2. Nf3 *\n\n[Event "Side line"]\n\n1. d4 d5 2. c4 *'
 ) + ';');
 const decode = text => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 const key = train.match(/data-study-key="([^"]+)"/)[1] + '_chapter_stats';
 const source = JSON.parse(decode(train.match(/data-mistakes="([^"]+)"/)[1]));
-const games = fs.readFileSync(process.env.LISTUDY_GAMES_PREVIEW || '/tmp/listudy-games-new.html', 'utf8');
-const filteredGames = fs.readFileSync((process.env.LISTUDY_GAMES_PREVIEW || '/tmp/listudy-games-new.html') + '.filtered.html', 'utf8');
+const games = fs.readFileSync(process.env.LISTUDY_GAMES_PREVIEW, 'utf8');
+const filteredGames = fs.readFileSync(process.env.LISTUDY_GAMES_PREVIEW + '.filtered.html', 'utf8');
 const encode = text => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 function multiplePositionTrain() {
     const ChessModule = require('chess.js');

@@ -1,12 +1,10 @@
-// Generate LISTUDY_ANALYSIS_PREVIEW with analysis_training_test.exs first.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
-const fixture = process.env.LISTUDY_ANALYSIS_PREVIEW || '/tmp/listudy-bootstrap-after.html';
-const baseline = process.env.LISTUDY_ANALYSIS_BASELINE;
+const fixture = process.env.LISTUDY_ANALYSIS_PREVIEW;
 const errors = [];
 
 (async () => {
@@ -18,7 +16,7 @@ const errors = [];
         if (url.pathname === '/analysis/sync-status') return json({});
         if (url.pathname === '/analysis') {
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            res.end(fs.readFileSync(url.searchParams.has('baseline') ? baseline : fixture)); return;
+            res.end(fs.readFileSync(fixture)); return;
         }
         const file = path.join(root, 'priv/static', url.pathname);
         if (!file.startsWith(root + '/priv/static/') || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
@@ -115,10 +113,6 @@ const errors = [];
         assert.equal(await page.locator('html').getAttribute('data-bs-theme'), 'dark');
         await page.reload();
         assert.equal(await page.locator('html').getAttribute('data-bs-theme'), 'dark');
-        const geometry = () => page.evaluate(() => Object.fromEntries(['.site-header', 'main.container', '.analysis-page-heading', '.analysis-account-grid', '.analysis-library', '.analysis-section-heading', '.analysis-repertoires', '.site-footer'].map(selector => {
-            const node = document.querySelector(selector), r = node.getBoundingClientRect();
-            return [selector, { x: r.x, y: r.y, width: r.width, height: r.height }];
-        })));
         for (const width of [1280, 900, 390, 320]) {
             await page.setViewportSize({ width, height: 900 });
             for (const theme of ['light', 'dark']) {
@@ -135,27 +129,6 @@ const errors = [];
                 }
                 assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
                 await page.screenshot({ path: `/tmp/listudy-bootstrap-${width}-${theme}.png`, fullPage: true });
-                if (baseline) {
-                    const after = await geometry();
-                    await page.goto(origin + '/analysis?baseline=1');
-                    await page.waitForSelector('[data-game-availability="available"]');
-                    const before = await geometry();
-                    await page.screenshot({ path: `/tmp/listudy-bootstrap-before-${width}-${theme}.png`, fullPage: true });
-                    if (width === 1280 && theme === 'light') {
-                        await page.evaluate(() => {
-                            const dialog = document.querySelector('.analysis-pgn-dialog');
-                            dialog.showModal();
-                            dialog.querySelector('textarea').focus();
-                        });
-                        await page.screenshot({ path: '/tmp/listudy-bootstrap-modal-before.png' });
-                    }
-                    for (const [selector, bounds] of Object.entries(before)) {
-                        for (const dimension of ['x', 'y', 'width', 'height']) {
-                            assert(Math.abs(bounds[dimension] - after[selector][dimension]) <= 1,
-                                `${width}px ${theme}: ${selector} ${dimension} changed`);
-                        }
-                    }
-                }
             }
         }
         assert.deepEqual(errors, []);

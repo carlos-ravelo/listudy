@@ -4,7 +4,7 @@ const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
-const fixture = process.env.LISTUDY_STUDY_GAME_PREVIEW || '/tmp/listudy-bootstrap-study-after.html';
+const fixture = process.env.LISTUDY_STUDY_GAME_PREVIEW;
 const pgn = '[Event "Comment safety"]\n\n1. e4 { Main &amp; &lt;img src=x onerror=alert(1)&gt; } (1. d4 { Alternative explanation. }) e5 { Reply explanation. } 2. Nf3 { Develop a knight. } Nc6 *';
 (async () => {
     const server = http.createServer(async (req, res) => {

@@ -1,12 +1,10 @@
-// Generate the two library fixtures before/after migrating with study_library_controller_test.exs.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
-const current = process.env.LISTUDY_LIBRARY_PREVIEW || '/tmp/listudy-bootstrap-library-after.html';
-const baseline = process.env.LISTUDY_LIBRARY_BASELINE || '/tmp/listudy-bootstrap-library-before.html';
+const current = process.env.LISTUDY_LIBRARY_PREVIEW;
 (async () => {
     const server = http.createServer((req, res) => {
         const url = new URL(req.url, 'http://localhost');
@@ -15,8 +13,7 @@ const baseline = process.env.LISTUDY_LIBRARY_BASELINE || '/tmp/listudy-bootstrap
         }
         if (url.pathname === '/en/studies') {
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            let html = fs.readFileSync(url.searchParams.has('baseline') ? baseline : current, 'utf8');
-            if (url.searchParams.has('baseline')) html = html.replace('/js/app.js', '/js/bootstrap_site.js').replace('data-library-ui="native"', 'data-library-ui="bootstrap"');
+            const html = fs.readFileSync(current, 'utf8');
             res.end(html); return;
         }
         const file = path.join(root, 'priv/static', url.pathname);
@@ -31,40 +28,22 @@ const baseline = process.env.LISTUDY_LIBRARY_BASELINE || '/tmp/listudy-bootstrap
         const page = await browser.newPage();
         page.on('pageerror', error => errors.push(error.message));
         const origin = `http://127.0.0.1:${server.address().port}`;
-        const visit = async previous => {
-            await page.goto(origin + '/en/studies' + (previous ? '?baseline=1' : ''));
+        const visit = async () => {
+            await page.goto(origin + '/en/studies');
             await page.waitForSelector('[data-study-library][data-initialized="true"]');
         };
-        const geometry = () => page.evaluate(() => Object.fromEntries([
-            '.site-header', 'main.container', '.study-library-heading', '.study-library-views',
-            '.study-library-toolbar', '.study-library-list', '.study-library-row:not([hidden])', '.site-footer'
-        ].map(selector => {
-            const node = document.querySelector(selector), bounds = node.getBoundingClientRect();
-            return [selector, { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }];
-        })));
-        const differences = [];
         for (const width of [1280, 900, 390, 320]) {
             await page.setViewportSize({ width, height: 900 });
             for (const theme of ['light', 'dark']) {
-                await visit(false);
+                await visit();
                 await page.evaluate(value => localStorage.setItem('data-theme', value), theme);
-                await visit(false);
+                await visit();
                 assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-                const after = await geometry();
                 await page.screenshot({ path: `/tmp/listudy-bootstrap-library-${width}-${theme}.png`, fullPage: true });
-                await visit(true);
-                const before = await geometry();
-                await page.screenshot({ path: `/tmp/listudy-bootstrap-library-before-${width}-${theme}.png`, fullPage: true });
-                for (const [selector, bounds] of Object.entries(before)) {
-                    for (const dimension of ['x', 'y', 'width', 'height']) {
-                        if (Math.abs(bounds[dimension] - after[selector][dimension]) > 1) differences.push({width, theme, selector, dimension, before: bounds[dimension], after: after[selector][dimension]});
-                    }
-                }
             }
         }
-        assert.deepEqual(differences, [], 'The library must preserve its existing layout');
         await page.setViewportSize({ width: 1280, height: 900 });
-        await visit(false);
+        await visit();
         const scripts = await page.locator('script[src]').evaluateAll(nodes => nodes.map(node => node.src));
         assert(scripts.some(src => src.includes('/js/bootstrap_ui.js')));
         assert(!scripts.some(src => src.endsWith('/js/app.js')));

@@ -4,12 +4,12 @@ const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
-const previews = process.env.LISTUDY_JOURNEY_PREVIEW || '/tmp/listudy-journey-preview';
+const previews = process.env.LISTUDY_JOURNEY_PREVIEW;
 const pages = {
     '/en': path.join(previews, 'daily-home.html'),
     '/es': path.join(previews, 'new-home.html'),
     '/en/studies/journey-repertoire': path.join(previews, 'study.html'),
-    '/analysis': process.env.LISTUDY_ANALYSIS_PREVIEW || '/tmp/listudy-analysis-new.html'
+    '/analysis': process.env.LISTUDY_ANALYSIS_PREVIEW
 };
 (async () => {
     const server = http.createServer((request, response) => {
