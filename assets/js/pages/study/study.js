@@ -553,7 +553,6 @@ async function handle_practice_move(orig, dest) {
         update_value(curr_move, 1, san);
         play_move(san);
         combo_count += 1;
-        set_text(success_div, right_move_text());
         let reply = ai_move(curr_move);
         const naturalEnd = reply == undefined && (!smartTarget?.route || smartTarget.completeLine === true);
         let end_of_line = reply == undefined;
