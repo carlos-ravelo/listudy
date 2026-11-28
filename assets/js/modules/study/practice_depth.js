@@ -24,7 +24,7 @@ export function createPracticeDepth({ storage, studyId, chapterDepths = () => []
                     const target = createPracticeDepth({ storage, studyId });
                     target.selectChapter(chapter, maximum);
                     if (command.type === 'stepAll') {
-                        if (Number.isFinite(target.limit)) changed = target.change({ type: 'step', value: command.value }) || changed;
+                        if (target.snapshot().enabled) changed = target.change({ type: 'step', value: command.value }) || changed;
                     } else {
                         // Copy the numeric depth even when this chapter is at its maximum.
                         const snapshot = target.snapshot();

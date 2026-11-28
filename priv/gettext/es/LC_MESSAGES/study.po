@@ -1652,5 +1652,5 @@ msgid "Adjust depth across chapters"
 msgstr "Ajustar profundidad de los capítulos"
 
 #: lib/listudy_web/templates/study/_study_settings.html.eex
-msgid "Use current settings"
-msgstr "Usar los ajustes actuales"
+msgid "Change all chapters"
+msgstr "Cambiar todos los capítulos"
