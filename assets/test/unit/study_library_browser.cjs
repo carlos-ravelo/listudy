@@ -1,14 +1,10 @@
-// Generate the rendered fixture with LISTUDY_LIBRARY_PREVIEW=/tmp/listudy-library-preview.html
-// when running study_library_controller_test.exs before this browser smoke test.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
-let html = fs.readFileSync(process.env.LISTUDY_LIBRARY_PREVIEW || '/tmp/listudy-library-preview.html', 'utf8');
-const bootstrap = html.includes('data-library-ui="bootstrap"');
-if (!bootstrap) html = html.replace(/<script\b[\s\S]*?<\/script>/gi, '');
+let html = fs.readFileSync(process.env.LISTUDY_LIBRARY_PREVIEW, 'utf8');
 const rows = [...html.matchAll(/<li class="study-library-row"[\s\S]*?<\/li>/g)].map(match => match[0]);
 const ids = rows.map(row => row.match(/data-study-id="(\d+)"/)[1]);
 const names = ['White repertoire — Favorite repertoire', 'Black repertoire — Favorite repertoire', 'Endgame essentials'];
@@ -18,14 +14,13 @@ const references = ['Queen’s Gambit Declined', 'Slav Defense', 'Semi-Slav', 'C
     'Grünfeld', 'Queen’s Indian', 'Benoni', 'Benko Gambit', 'Dutch Defense', 'London System', 'Trompowsky',
     'Réti Opening', 'English Opening', 'Sicilian Najdorf', 'Sicilian Dragon', 'French Defense', 'Caro-Kann',
     'Scandinavian', 'Pirc Defense', 'Modern Defense', 'Ruy Lopez', 'Italian Game', 'Scotch Game', 'Petroff', 'Philidor'];
-const extra = references.map((name, i) => rows[2].replace(/data-study-id="\d+"/, `data-study-id="${2000+i}"`)
+const firstReferenceId = Math.max(...ids.map(Number)) + 1;
+const extra = references.map((name, i) => rows[2].replace(/data-study-id="\d+"/, `data-study-id="${firstReferenceId+i}"`)
     .replace(/Repertoire \d+/g, name).replace(/Keep this source/g, 'Reference lines and annotated ideas'));
 html = html.replace(/<ul class="study-library-list">[\s\S]*?<\/ul>/, `<ul class="study-library-list">${first.join('')}${extra.join('')}</ul>`);
-html = html.replace('</head>', `<style>${fs.readFileSync(path.join(root, 'assets/css/features/study_library.css'), 'utf8')}${fs.readFileSync(path.join(root, 'assets/css/features/practice_theme.css'), 'utf8')}</style></head>`)
-    .replace('</body>', bootstrap ? '</body>' : '<script type="module" src="/assets/js/components/site_navigation.js"></script><script type="module" src="/assets/js/components/study_library.js"></script></body>');
 let state = { version: 1, groups: { white: 'White repertoire', black: 'Black repertoire', endgames: 'Endgames' }, studies: {} };
 ids.forEach((id, i) => state.studies[id] = { location: 'daily', group: ['white', 'black', 'endgames'][i] });
-references.forEach((_, i) => state.studies[2000+i] = { location: 'library', group: i % 2 ? 'black' : 'white' });
+references.forEach((_, i) => state.studies[firstReferenceId+i] = { location: 'library', group: i % 2 ? 'black' : 'white' });
 const initial = structuredClone(state);
 const favorites = new Set(ids);
 let failNext = false, invalidNext = false;
@@ -165,10 +160,8 @@ const escape = text => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').repla
     await page.locator('[data-library-manage-groups]').click();
     await page.locator('.study-library-group-row').filter({hasText:'Tournament preparation'}).getByRole('button',{name:'Edit: Tournament preparation',exact:true}).click();
     const rename=page.getByRole('textbox',{name:'Group name: Tournament preparation',exact:true});
-    if (await page.locator('[data-library-ui="bootstrap"]').count()) {
-        const heights = await rename.evaluate(input => [input, ...input.form.querySelectorAll('button')].map(node => node.getBoundingClientRect().height));
-        assert.deepEqual(heights, [44, 44, 44], 'Rename field and actions use the shared control size');
-    }
+    const heights = await rename.evaluate(input => [input, ...input.form.querySelectorAll('button')].map(node => node.getBoundingClientRect().height));
+    assert.deepEqual(heights, [44, 44, 44], 'Rename field and actions use the shared control size');
     await rename.fill('Main repertoire');
     await rename.locator('..').locator('button[type="submit"]').click();
     await saved();

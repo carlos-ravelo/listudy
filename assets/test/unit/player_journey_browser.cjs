@@ -4,9 +4,9 @@ const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
-const previews = process.env.LISTUDY_JOURNEY_PREVIEW || '/tmp/listudy-journey-preview';
+const previews = process.env.LISTUDY_JOURNEY_PREVIEW;
 const read = name => fs.readFileSync(path.isAbsolute(name) ? name : path.join(previews, name + '.html'), 'utf8');
-const tacticsPreviews = process.env.LISTUDY_TACTICS_PREVIEW || '/tmp/listudy-tactics-preview';
+const tacticsPreviews = process.env.LISTUDY_TACTICS_PREVIEW;
 const tacticsRoute = fs.readFileSync(path.join(tacticsPreviews, 'library.html'), 'utf8').match(/href="([^"]*tactics\/collections\/[^"]+)"/)[1];
 
 (async () => {

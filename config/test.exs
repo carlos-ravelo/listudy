@@ -1,5 +1,8 @@
 import Config
 
+# Give test authentication its own cache, including when using the production checkout.
+config :mnesia, dir: ~c"_build/test/mnesia"
+
 # Configure your database
 #
 # The MIX_TEST_PARTITION environment variable can be used

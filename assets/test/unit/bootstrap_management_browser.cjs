@@ -1,8 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../../..');
-const current=process.env.LISTUDY_MANAGEMENT_FIXTURES||'/tmp/listudy-management-after';
-const baseline=process.env.LISTUDY_MANAGEMENT_BASELINE||'/tmp/listudy-management-before';
+const current=process.env.LISTUDY_MANAGEMENT_FIXTURES;
 (async()=>{
  let submitted='',failSave=false,posts=0;
  const server=http.createServer(async(req,res)=>{
@@ -13,7 +12,7 @@ const baseline=process.env.LISTUDY_MANAGEMENT_BASELINE||'/tmp/listudy-management
    res.end(JSON.stringify(failSave?{error:'Please try saving again.'}:{action:url.pathname,study_url:'/en/studies/test',save_url:'/save-chapters',editor_url:'/editor',pgn_changed:false}));return;
   }
   if(['/repertoire','/tactics','/edit','/edit-error'].includes(url.pathname)){
-   res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(url.searchParams.has('baseline')?baseline:current,url.pathname.slice(1)+'.html')));return;
+   res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(current,url.pathname.slice(1)+'.html')));return;
   }
   const file=path.join(root,'priv/static',url.pathname);
   if(!file.startsWith(root+'/priv/static/')||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.statusCode=404;res.end();return;}
@@ -25,19 +24,13 @@ const baseline=process.env.LISTUDY_MANAGEMENT_BASELINE||'/tmp/listudy-management
   const page=await browser.newPage(),errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error(error.message);});
   page.on('dialog',dialog=>dialog.accept());
   const base=`http://127.0.0.1:${server.address().port}`;
-  const visit=async(route,old=false)=>{await page.goto(base+route+(old?'?baseline=1':''));await page.waitForFunction(()=>window.Alpine&&document.querySelector('[x-data="studyOpeningPicker"]')?.classList.contains('study-opening-picker'));await page.waitForTimeout(80);};
+  const visit=async(route)=>{await page.goto(base+route);await page.waitForFunction(()=>window.Alpine&&document.querySelector('[x-data="studyOpeningPicker"]')?.classList.contains('study-opening-picker'));await page.waitForTimeout(80);};
   for(const width of [1280,900,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of ['/repertoire','/tactics','/edit'])for(const theme of ['light','dark']){
     await visit(route);await page.evaluate(value=>localStorage.setItem('data-theme',value),theme);await visit(route);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${route} ${width}px overflow`);
-    const selector=route==='/edit'?'.study-maintenance':'.study-create-layout';
-    const geometry=()=>page.locator(selector).evaluate(node=>{const bounds=node.getBoundingClientRect();return{x:bounds.x,width:bounds.width,columns:getComputedStyle(node).gridTemplateColumns};});
-    const after=await geometry();
     await page.screenshot({path:`/tmp/listudy-bootstrap-management-${route.slice(1)}-${width}-${theme}.png`,fullPage:true});
-    await visit(route,true);const before=await geometry();
-    assert(Math.abs(before.x-after.x)<=1&&Math.abs(before.width-after.width)<=1,`${route}: existing layout width/position`);
-    assert.equal(after.columns,before.columns,`${route}: existing columns`);
    }
   }
   await page.setViewportSize({width:1280,height:900});

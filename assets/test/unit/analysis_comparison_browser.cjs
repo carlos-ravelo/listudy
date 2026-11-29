@@ -5,7 +5,7 @@ const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
-const fixture = process.env.LISTUDY_COMPARISON_PREVIEW || '/tmp/listudy-comparison-new.html';
+const fixture = process.env.LISTUDY_COMPARISON_PREVIEW;
 const pages = {
     '/comparison': fs.readFileSync(fixture, 'utf8'),
     '/partial': fs.readFileSync(fixture + '.partial.html', 'utf8'),

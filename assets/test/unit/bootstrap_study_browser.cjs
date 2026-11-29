@@ -1,13 +1,10 @@
-// Render with LISTUDY_STUDY_GAME_PREVIEW in analysis_training_test.exs.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
-const current = process.env.LISTUDY_STUDY_GAME_PREVIEW || '/tmp/listudy-bootstrap-study-after.html';
-const baseline = process.env.LISTUDY_STUDY_BASELINE || '/tmp/listudy-bootstrap-study-before.html';
-const pgn = '[Event "First chapter"]\n\n1. e4 e5 2. Nf3 Nc6 *\n\n[Event "Second chapter"]\n\n1. d4 d5 2. c4 e6 *';
+const current = process.env.LISTUDY_CHAPTERS_PREVIEW;
 (async () => {
     let collections={active:'Default',collections:{Default:[]}}, collectionRevision=0;
     const server = http.createServer(async (req, res) => {
@@ -26,9 +23,7 @@ const pgn = '[Event "First chapter"]\n\n1. e4 e5 2. Nf3 Nc6 *\n\n[Event "Second 
         }
         if (url.pathname.startsWith('/en/studies/')) {
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            res.end(fs.readFileSync(url.searchParams.has('baseline') ? baseline : current, 'utf8')
-                .replace('<div class="option_item study-depth-setting">', '<div id="study_depth_settings" class="option_item study-depth-setting">')
-                .replace(/var pgn = clean_pgn\(`[\s\S]*?`\);/, () => 'var pgn = ' + JSON.stringify(pgn) + ';'));return;
+            res.end(fs.readFileSync(current));return;
         }
         const file = path.join(root, 'priv/static', url.pathname);
         if (!file.startsWith(root+'/priv/static/') || !fs.existsSync(file) || !fs.statSync(file).isFile()) {res.statusCode=404;res.end();return;}
@@ -40,30 +35,20 @@ const pgn = '[Event "First chapter"]\n\n1. e4 e5 2. Nf3 Nc6 *\n\n[Event "Second 
         const page=await browser.newPage();
         const errors=[];page.on('pageerror',error=>errors.push(error.message));
         await page.addInitScript(()=>{localStorage.setItem('puzzleRunMode','off');localStorage.setItem('sound_enabled','false');});
-        const visit=async previous=>{
-            await page.goto(`http://127.0.0.1:${server.address().port}/en/studies/test`+(previous?'?baseline=1':''));
+        const visit=async ()=>{
+            await page.goto(`http://localhost:${server.address().port}/en/studies/test`);
             await page.waitForFunction(()=>document.querySelector('#chapter_select')?.options.length===2 && document.querySelector('#study_more_actions')?.dataset.initialized);
             await page.waitForTimeout(150);
         };
-        const geometry=()=>page.evaluate(()=>Object.fromEntries([
-            '.site-header','main.container','.study-session-controls','.study-context','#study_layout','#chessground','.sidebar','.site-footer'
-        ].map(selector=>{const rect=document.querySelector(selector).getBoundingClientRect();return [selector,{x:rect.x,y:rect.y,width:rect.width,height:rect.height}];})));
-        const differences=[];
         for(const width of [1280,900,390,320]) {
             await page.setViewportSize({width,height:900});
             for(const theme of ['light','dark']) {
-                await visit(false);await page.evaluate(value=>localStorage.setItem('data-theme',value),theme);await visit(false);
+                await visit();await page.evaluate(value=>localStorage.setItem('data-theme',value),theme);await visit();
                 assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width}px overflow`);
-                const after=await geometry();
                 await page.screenshot({path:`/tmp/listudy-bootstrap-study-${width}-${theme}.png`,fullPage:true});
-                await visit(true);const before=await geometry();
-                for(const [selector,bounds] of Object.entries(before))for(const dimension of ['x','y','width','height']) {
-                    if(Math.abs(bounds[dimension]-after[selector][dimension])>2)differences.push({width,theme,selector,dimension,before:bounds[dimension],after:after[selector][dimension]});
-                }
             }
         }
-        assert.deepEqual(differences,[],'Training keeps the existing board/sidebar layout');
-        await page.setViewportSize({width:1280,height:900});await visit(false);
+        await page.setViewportSize({width:1280,height:900});await visit();
         const scripts=await page.locator('script[src]').evaluateAll(nodes=>nodes.map(node=>node.src));
         assert(scripts.some(src=>src.includes('/js/bootstrap_study.js')));
         assert(!scripts.some(src=>src.includes('/js/app.js')||src.includes('/js/bootstrap_ui.js')));

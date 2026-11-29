@@ -26,3 +26,22 @@ To start the server:
 
 Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
 
+
+### Browser and JavaScript tests
+
+From a development checkout, run:
+
+```sh
+scripts/test/browser.sh
+```
+
+Use the repository's asdf versions (or equivalent), install Mix and npm dependencies,
+install the Python packages in `priv/python/requirements.txt`, and provide Google
+Chrome at `/usr/bin/google-chrome`. PostgreSQL must be reachable with the test
+settings in `config/test.exs`.
+
+The script runs ExUnit against `listudy_test`. Controller tests render the routes
+with sandboxed test records and write the HTML into a fresh temporary directory.
+The script builds the checkout's assets, runs every JavaScript test under
+`assets/test/unit`, and removes the generated HTML on exit. Run it in a checkout
+separate from a deployed instance because webpack writes to `priv/static`.

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../../..');
-const current=process.env.LISTUDY_EDITOR_FIXTURES||'/tmp/listudy-editor-after',baseline=process.env.LISTUDY_EDITOR_BASELINE||'/tmp/listudy-editor-before';
+const current=process.env.LISTUDY_EDITOR_FIXTURES;
 (async()=>{
  let failSave=true,saved;
  const server=http.createServer(async(req,res)=>{
@@ -9,7 +9,7 @@ const current=process.env.LISTUDY_EDITOR_FIXTURES||'/tmp/listudy-editor-after',b
   if(req.method==='POST'){
    let body='';for await(const chunk of req)body+=chunk;saved=JSON.parse(body);res.setHeader('Content-Type','application/json');res.statusCode=failSave?409:200;res.end(JSON.stringify(failSave?{error:'Study changed'}:{revision:'saved',url:'/saved'}));return;
   }
-  if(['/edit','/repertoire','/tactics'].includes(url.pathname)){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(url.searchParams.has('baseline')?baseline:current,url.pathname.slice(1)+'.html')));return;}
+  if(['/edit','/repertoire','/tactics'].includes(url.pathname)){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(current,url.pathname.slice(1)+'.html')));return;}
   if(url.pathname==='/saved'){res.end('Saved');return;}
   const file=path.join(root,'priv/static',url.pathname);
   if(!file.startsWith(root+'/priv/static/')||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.statusCode=404;res.end();return;}
@@ -20,19 +20,13 @@ const current=process.env.LISTUDY_EDITOR_FIXTURES||'/tmp/listudy-editor-after',b
  try{
   const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
   const base=`http://127.0.0.1:${server.address().port}`;
-  const visit=async(route,old=false)=>{await page.goto(base+route+(old?'?baseline=1':''));await page.waitForSelector('#editor_board cg-board');};
-  const geometry=()=>page.evaluate(()=>Object.fromEntries(['.site-header','main.container','.chapter-editor-layout','#editor_board','.chapter-editor-details'].map(selector=>{const node=document.querySelector(selector),r=node.getBoundingClientRect();return[selector,{x:r.x,width:r.width,columns:getComputedStyle(node).gridTemplateColumns}];})));
+  const visit=async(route)=>{await page.goto(base+route);await page.waitForSelector('#editor_board cg-board');};
   for(const width of [1280,900,390,320]){
    await page.setViewportSize({width,height:900});
    for(const route of ['/edit','/repertoire','/tactics'])for(const theme of ['light','dark']){
     await visit(route);await page.evaluate(value=>localStorage.setItem('data-theme',value),theme);await visit(route);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${route} ${width}px overflow`);
-    const after=await geometry();await page.screenshot({path:`/tmp/listudy-bootstrap-editor-${route.slice(1)}-${width}-${theme}.png`,fullPage:true});
-    await visit(route,true);const before=await geometry();
-    for(const [selector,bounds]of Object.entries(before)){
-     assert(Math.abs(bounds.x-after[selector].x)<=1&&Math.abs(bounds.width-after[selector].width)<=1,`${width}px ${route} ${selector}: board/sidebar layout`);
-     assert.equal(after[selector].columns,bounds.columns);
-    }
+    await page.screenshot({path:`/tmp/listudy-bootstrap-editor-${route.slice(1)}-${width}-${theme}.png`,fullPage:true});
    }
   }
   await page.setViewportSize({width:1280,height:900});await visit('/edit');

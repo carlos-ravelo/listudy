@@ -4,7 +4,7 @@ const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../..');
-const preview = path.join(process.env.LISTUDY_JOURNEY_PREVIEW || '/tmp/listudy-journey-preview', 'endgame-play.html');
+const preview = path.join(process.env.LISTUDY_JOURNEY_PREVIEW, 'endgame-play.html');
 (async () => {
     const server = http.createServer((request, response) => {
         const url = new URL(request.url, 'http://localhost');
